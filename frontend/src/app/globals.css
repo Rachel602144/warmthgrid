@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0b1b2b;
+  --color-ink-soft: #3b4f63;
+  --color-mute: #6b7f92;
+  --color-line: #dce5ee;
+  --color-frost: #eef4f9;
+  --color-snow: #fafcfd;
+  --color-wool: #e8a33d;
+  --color-wool-soft: #fbefd9;
+  --color-wool-deep: #a8650f;
+  --color-ember: #c8472a;
+  --color-ember-soft: #fbe6e0;
+  --color-pine: #1d7356;
+  --color-pine-soft: #dff1ea;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, 'SFMono-Regular', monospace;
+}
+
+html { scroll-behavior: smooth; }
+body { font-feature-settings: 'ss01', 'cv11'; }
+
+:focus-visible { outline: 2px solid var(--color-wool); outline-offset: 2px; }
+
+/* Amplify UI Authenticator, restyled to match WarmthGrid */
+[data-amplify-authenticator] {
+  --amplify-colors-brand-primary-10: var(--color-frost);
+  --amplify-colors-brand-primary-80: var(--color-ink);
+  --amplify-colors-brand-primary-90: #13293e;
+  --amplify-colors-brand-primary-100: #13293e;
+  --amplify-components-authenticator-router-border-color: var(--color-line);
+  --amplify-components-authenticator-router-box-shadow: 0 10px 30px -12px rgb(11 27 43 / 0.18);
+  --amplify-components-tabs-item-active-border-color: var(--color-wool);
+  --amplify-components-tabs-item-active-color: var(--color-ink);
+  --amplify-components-button-primary-background-color: var(--color-ink);
+  --amplify-components-button-link-color: var(--color-ink);
+  --amplify-components-button-link-hover-color: var(--color-wool-deep);
+  --amplify-radii-small: 10px;
+  --amplify-radii-medium: 12px;
+  --amplify-fonts-default-variable: var(--font-sans);
+  --amplify-fonts-default-static: var(--font-sans);
+}
+[data-amplify-authenticator] [data-amplify-router] { border-radius: 16px; overflow: hidden; }
+
+@keyframes pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.animate-pop { animation: pop 0.25s ease-out both; }
