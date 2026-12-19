@@ -16,7 +16,7 @@ New accounts are volunteers. Coordinator actions (planning, editing needs, cance
 
 WarmthGrid helps a volunteer group running a winter blanket drive see what every collection point holds and what every shelter still needs. It plans deliveries with a written reason for each run, and guarantees that two volunteers can never claim the same run.
 
-Built for **WeMakeDevs Winter Hacks 2026** (with AWS Builder Center). Serverless on AWS.
+Serverless on AWS.
 
 > The demo drive uses **sample data**. Area names are real Delhi neighbourhoods so distances are realistic. The shelters and collection points are fictional.
 
