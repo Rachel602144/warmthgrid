@@ -4,7 +4,7 @@
 
 **Every blanket claimed exactly once.**
 
-**Live app:** `<add your Amplify URL>` · **Demo video:** `<add your YouTube URL>`
+**Live app:** [main.dgy8cnciscfl7.amplifyapp.com](https://main.dgy8cnciscfl7.amplifyapp.com) · **Demo video:** [youtu.be/TAF0Id-P0Fo](https://youtu.be/TAF0Id-P0Fo)
 
 ### Judges: try it in one minute
 1. Open the live app → **Create Account** (name, email, password, then the emailed code).
@@ -12,7 +12,7 @@
 3. **Proof** tab → fire 50 simultaneous claims at one bundle with WarmthGrid's conditional write, then with a naive read-then-write. Compare.
 4. **Activity** tab shows every step, written in the same DynamoDB transaction as the change.
 
-New accounts are volunteers. Coordinator actions (planning, editing needs, cancelling) are shown in the demo video.
+New accounts are volunteers. Coordinator actions (planning runs, editing a shelter's need, cancelling) need the `coordinators` Cognito group, so new accounts can't use them. They are covered by the integration tests below, and the code is in [`backend/src/services`](backend/src/services).
 
 WarmthGrid helps a volunteer group running a winter blanket drive see what every collection point holds and what every shelter still needs. It plans deliveries with a written reason for each run, and guarantees that two volunteers can never claim the same run.
 
@@ -81,7 +81,7 @@ ConditionExpression: status = OPEN OR (status = CLAIMED AND holdExpiresAt < :now
 ```
 DynamoDB evaluates the condition atomically on the server. If 50 volunteers claim at the same instant, exactly one condition passes and the other 49 get `409 ALREADY_CLAIMED` naming who holds it. The second clause is **lazy hold expiry**: an abandoned claim becomes claimable again after 30 minutes with no scheduler or cron.
 
-The typical bug is read-then-write: `if (task.status === 'OPEN') update(task)`. Between the read and the write, other requests read the same `OPEN`. The in-app **Proof** tab runs both versions against real DynamoDB. In the integration tests, the naive version told 29 of 30 simultaneous racers that they had won.
+The typical bug is read-then-write: `if (task.status === 'OPEN') update(task)`. Between the read and the write, other requests read the same `OPEN`. The in-app **Proof** tab runs both versions against real DynamoDB. On the deployed stack, the naive version told all 50 simultaneous racers that they had won.
 
 ### Every state change is one transaction
 | Action | Items written atomically |
@@ -162,8 +162,9 @@ cd backend
 npm install
 npm run typecheck
 npm run test:unit
-# integration tests need a DynamoDB-compatible endpoint (DynamoDB Local or moto server):
-#   python -m moto.server -p 5005
+# integration tests need a DynamoDB emulator. Use the single-threaded moto server (see Tests below):
+#   pip install "moto[server,dynamodb]"
+#   python test/serial_moto.py 5005
 DYNAMODB_ENDPOINT=http://localhost:5005 npm test
 sam build && sam deploy --guided
 
@@ -199,7 +200,7 @@ Shelter staff update their own needs through a one-time link. Road distances via
 
 ## AI tools disclosure
 
-This project was built during the hackathon with help from **Claude (Anthropic)** as an AI coding assistant, for architecture, code generation, tests and documentation. All code was reviewed, run and tested by the author.
+This project was built during the hackathon with help from **Claude (Anthropic)** as an AI coding assistant, for architecture, code generation, tests and documentation. The author deployed it on her own AWS account and tested it live, including the concurrency proof on real DynamoDB.
 
 ## Credits and licences
 
