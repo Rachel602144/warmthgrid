@@ -104,10 +104,16 @@ export interface LogEntry {
   message: string;
 }
 
+export interface DriveStats {
+  /** Claims rejected because another volunteer already held the run: each one is a wasted trip avoided. */
+  doubleClaimsBlocked: number;
+}
+
 export interface Board {
   points: Point[];
   shelters: Shelter[];
   stock: StockRow[];
   needs: NeedRow[];
   tasks: Task[];
+  stats: DriveStats;
 }

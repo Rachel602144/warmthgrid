@@ -6,6 +6,7 @@ import { ApiError, api, errorText } from '@/lib/api';
 import { haversineKm, itemLabel, km, timeAgo } from '@/lib/format';
 import type { BoardResponse, Task } from '@/lib/types';
 import { Button, Card, Empty, Pill, useToast } from '@/components/ui/kit';
+import { ShareRuns } from './ShareRuns';
 
 type Action = 'claim' | 'release' | 'pickup' | 'deliver' | 'redirect';
 
@@ -49,9 +50,12 @@ export function VolunteerView({ data, refresh }: { data: BoardResponse; refresh:
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Runs</h1>
-        <p className="text-sm text-ink-soft">Claim a run, pick it up, deliver it. Only one volunteer can ever hold a run.</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Runs</h1>
+          <p className="text-sm text-ink-soft">Claim a run, pick it up, deliver it. Only one volunteer can ever hold a run.</p>
+        </div>
+        <ShareRuns tasks={board.tasks} />
       </div>
 
       {mine.length > 0 && (

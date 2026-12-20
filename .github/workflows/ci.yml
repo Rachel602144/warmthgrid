@@ -27,9 +27,9 @@ jobs:
       - run: npm run typecheck
       - name: Lint SAM template
         run: cfn-lint template.yaml
-      - name: Start DynamoDB emulator
+      - name: Start DynamoDB emulator (one request at a time, see test/serial_moto.py)
         run: |
-          nohup python -m moto.server -p 5005 > moto.log 2>&1 &
+          nohup python test/serial_moto.py 5005 > moto.log 2>&1 &
           for i in $(seq 1 20); do curl -sf http://localhost:5005/ > /dev/null && break; sleep 1; done
       - name: Unit + integration tests
         run: npm test

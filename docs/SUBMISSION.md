@@ -13,6 +13,9 @@
 - **Plan deliveries:** urgent shelters first, nearest stock first. Every run has a plain-English reason, such as which point was chosen, how far, and which closer points were skipped and why.
 - Volunteers claim a run, pick it up and deliver it. **Only one volunteer can ever hold a run**, even if many tap at the same instant.
 - If a shelter needs fewer items mid-route, unclaimed runs are cancelled and stock returns to the point. Volunteers already on the road get a one-tap redirect to the nearest shelter that still has room.
+- A live map of collection points, shelters and every run, coloured by status.
+- **Share open runs on WhatsApp**: one tap posts open runs and a claim link to the group the drive already uses.
+- A **double claims blocked** counter, measured from real claims: each one is a wasted trip that didn't happen.
 - An activity log that can't disagree with the data.
 - A first-visit guide, and every screen is open to new users (the board is read-only for volunteers), so someone outside the team can explore the product without help.
 
@@ -22,7 +25,7 @@
 
 **Hardest challenge.** Keeping counts correct under concurrency without locks. DynamoDB conditions can't do arithmetic, so each need stores a derived `open` value that every transaction keeps in step. Over-supply mid-route is handled in three atomic steps: optimistic-locked need update, cancel unclaimed runs, flag in-flight runs with a redirect.
 
-**How we know it works.** GitHub Actions runs every test on every push. 27 automated tests: 11 allocation unit tests, including 200 randomised boards that check stock is never exceeded, and 16 integration tests, including 50 concurrent claims with exactly one winner and 20 concurrent plan commits that never oversell. The app has a **Proof** tab that fires 50 simultaneous claims at real DynamoDB. The safe path gives 1 winner. The naive read-then-write path tells many volunteers they won. [Replace with your real numbers from the deployed proof run.]
+**How we know it works.** GitHub Actions runs every test on every push. 28 automated tests: 11 allocation unit tests, including 200 randomised boards that check stock is never exceeded, and 17 integration tests, including 50 concurrent claims with exactly one winner and 20 concurrent plan commits that never oversell. The app has a **Proof** tab that fires 50 simultaneous claims at real DynamoDB. On the deployed stack, exactly 1 of 50 simultaneous claims succeeded. The naive read-then-write version told all 50 racers they had won. While testing we also found that the moto DynamoDB emulator's threaded server lets two conditional writes both succeed, so CI runs it one request at a time and the real-concurrency claim rests on real DynamoDB.
 
 **Limitations.** Straight-line distances, polling instead of push, one drive per deployment, coordinators promoted by CLI, greedy allocation that isn't globally distance-optimal. The demo drive uses fictional sample shelters and points.
 

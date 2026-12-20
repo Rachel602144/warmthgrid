@@ -34,7 +34,7 @@ const strip = <T>(item: Record<string, unknown>): T => {
 /** One Query loads the whole board, because every record of a drive shares one partition. */
 export async function loadBoard(scope: Scope): Promise<Board> {
   const items = await queryAll(scope.pk);
-  const board: Board = { points: [], shelters: [], stock: [], needs: [], tasks: [] };
+  const board: Board = { points: [], shelters: [], stock: [], needs: [], tasks: [], stats: { doubleClaimsBlocked: 0 } };
   for (const it of items) {
     switch (it.type) {
       case 'point': board.points.push(strip<Point>(it)); break;
@@ -42,6 +42,7 @@ export async function loadBoard(scope: Scope): Promise<Board> {
       case 'stock': board.stock.push(strip<StockRow>(it)); break;
       case 'need': board.needs.push(strip<NeedRow>(it)); break;
       case 'task': board.tasks.push(strip<Task>(it)); break;
+      case 'stats': board.stats = { doubleClaimsBlocked: Number(it.doubleClaimsBlocked ?? 0) }; break;
     }
   }
   board.points.sort((a, b) => a.id.localeCompare(b.id));

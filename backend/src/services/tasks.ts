@@ -1,9 +1,10 @@
+import { UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { auditPut } from '../lib/audit';
 import { HOLD_MINUTES, TABLE_NAME } from '../lib/config';
-import { idempotencyFor, transact, TxCancelledError } from '../lib/ddb';
+import { ddb, idempotencyFor, transact, TxCancelledError } from '../lib/ddb';
 import { HttpError } from '../lib/errors';
 import { sk } from '../lib/keys';
-import { emitMetrics } from '../lib/metrics';
+import { emitMetrics, logJson } from '../lib/metrics';
 import type { Scope, Task, User } from '../lib/types';
 import { getTask } from './board';
 
@@ -11,6 +12,29 @@ export const describe = (t: Pick<Task, 'qty' | 'item' | 'pointName' | 'shelterNa
   `${t.qty} ${t.item}s, ${t.pointName} → ${t.shelterName}`;
 
 const taskKey = (scope: Scope, id: string) => ({ PK: scope.pk, SK: sk.task(id) });
+
+/**
+ * Counts a claim that was blocked because someone else already held the run.
+ * ADD is atomic in DynamoDB, so concurrent rejections never lose a count.
+ * Best effort: a failed count must never turn a correct 409 into a 500.
+ * Proof runs (scopes with a TTL) are excluded so the number reflects real volunteers only.
+ */
+async function countBlockedClaim(scope: Scope) {
+  if (scope.ttl) return;
+  try {
+    await ddb.send(
+      new UpdateCommand({
+        TableName: TABLE_NAME,
+        Key: { PK: scope.pk, SK: sk.stats() },
+        UpdateExpression: 'SET #t = :t ADD #n :one',
+        ExpressionAttributeNames: { '#t': 'type', '#n': 'doubleClaimsBlocked' },
+        ExpressionAttributeValues: { ':t': 'stats', ':one': 1 },
+      }),
+    );
+  } catch (err) {
+    logJson('warn', 'could not count blocked claim', { error: String(err) });
+  }
+}
 
 /**
  * CLAIM: OPEN → CLAIMED, exactly once.
@@ -66,6 +90,7 @@ export async function claimTask(
       if (err.conditionFailedAt(0)) {
         const cur = (err.reasons[0].item as Partial<Task> | undefined) ?? (await getTask(scope, taskId));
         const mine = cur.volunteerId === user.sub;
+        if (!mine) await countBlockedClaim(scope);
         throw new HttpError(
           409,
           'ALREADY_CLAIMED',
@@ -74,6 +99,7 @@ export async function claimTask(
         );
       }
       if (err.conflicted) {
+        await countBlockedClaim(scope);
         throw new HttpError(409, 'CONCURRENT_UPDATE', 'Someone else is claiming this task right now. Refresh and try again.');
       }
     }

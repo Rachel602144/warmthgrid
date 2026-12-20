@@ -14,7 +14,10 @@ export interface Task {
   holdExpiresAt?: number; reason: string; createdAt: string; updatedAt: string; version: number;
   flag?: 'OVERSUPPLY'; redirect?: RedirectSuggestion;
 }
-export interface Board { points: Point[]; shelters: Shelter[]; stock: StockRow[]; needs: NeedRow[]; tasks: Task[] }
+export interface Board {
+  points: Point[]; shelters: Shelter[]; stock: StockRow[]; needs: NeedRow[]; tasks: Task[];
+  stats?: { doubleClaimsBlocked: number };
+}
 export interface BoardResponse { me: { name: string; isCoordinator: boolean; sub: string }; holdMinutes: number; board: Board }
 export interface Proposal {
   pointId: string; pointName: string; shelterId: string; shelterName: string; item: ItemType; qty: number;

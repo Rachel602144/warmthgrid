@@ -8,7 +8,7 @@
 
 ### Judges: try it in one minute
 1. Open the live app → **Create Account** (name, email, password, then the emailed code).
-2. **Runs** tab → **Claim this run** → **I've picked them up** → **Delivered**. Watch that shelter's bar fill on the **Board**.
+2. **Runs** tab → **Claim this run** → **I've picked them up** → **Delivered**. Watch that shelter's bar fill and the run turn green on the **Board** map.
 3. **Proof** tab → fire 50 simultaneous claims at one bundle with WarmthGrid's conditional write, then with a naive read-then-write. Compare.
 4. **Activity** tab shows every step, written in the same DynamoDB transaction as the change.
 
@@ -42,9 +42,10 @@ All three are the same underlying problem: **concurrent updates to shared counts
 
 | Who | Can |
 |---|---|
-| Coordinator | See live stock per collection point and need per shelter (blankets, jackets). Press **Plan deliveries** to get runs with a reason each. Create the runs. Edit a shelter's need. Cancel runs. Run the concurrency proof. |
+| Coordinator | See live stock per collection point and need per shelter (blankets, jackets), and every run on a **live map**. Press **Plan deliveries** to get runs with a reason each. Create the runs. Edit a shelter's need. Cancel runs. Run the concurrency proof. |
 | Volunteer | See open runs, **claim** one, mark it **picked up**, then **delivered**. Release a run. Accept a **redirect** when the original shelter no longer needs it. |
-| Everyone | See the board (read-only for volunteers), the activity log and the concurrency proof. Every log entry is written in the same transaction as the change it describes. |
+| Anyone | **Share open runs on WhatsApp**: one tap posts the open runs, with a claim link, to the group chat the drive already uses. WarmthGrid plugs into WhatsApp instead of asking volunteers to abandon it. |
+| Everyone | See the board (read-only for volunteers), the activity log and the concurrency proof. Every log entry is written in the same transaction as the change it describes. The board counts **double claims blocked**: every claim rejected because someone else already held the run, i.e. a wasted trip that didn't happen. It's counted with an atomic DynamoDB `ADD` from real claims only (proof runs are excluded). |
 
 ## Architecture
 
@@ -178,13 +179,13 @@ npm run dev                   # or: npm run build  -> static site in out/
 GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every push. It typechecks both apps, lints the SAM template, starts a DynamoDB emulator, runs all backend tests and builds the static site.
 
 - `backend/test/allocation.test.ts`: 11 unit tests. They cover priority order, nearest-first, explanations, splitting, determinism, and a 200-board randomised check that allocation never exceeds stock or need.
-- `backend/test/integration.test.ts`: 16 tests against a DynamoDB-compatible endpoint. They cover 50 concurrent claims with exactly one winner, 20 concurrent commits that never oversell, idempotent replay, key reuse rejected, the full lifecycle, holder-only actions, hold expiry and takeover, cancel restoring stock, need reduction cancelling and redirecting atomically, and the concurrency proof.
+- `backend/test/integration.test.ts`: 17 tests against a DynamoDB-compatible endpoint. They cover 50 concurrent claims with exactly one winner, 20 concurrent commits that never oversell, idempotent replay, key reuse rejected, the full lifecycle, holder-only actions, hold expiry and takeover, cancel restoring stock, need reduction cancelling and redirecting atomically, and the concurrency proof.
 
-The integration tests were run against [moto](https://github.com/getmoto/moto)'s DynamoDB emulator. The emulator checks that the conditions and transactions are written correctly. Behaviour under real concurrency is shown by the in-app proof against real DynamoDB.
+The integration tests run against [moto](https://github.com/getmoto/moto)'s DynamoDB emulator, started one request at a time by [`backend/test/serial_moto.py`](backend/test/serial_moto.py). We found that moto's default multi-threaded server does not apply concurrent conditional writes atomically: in 2 of 6 local 50-way races it let two claims succeed and recorded only one version bump. Real DynamoDB never does that. Serialising requests gives the tests a valid ordering of concurrent requests, so they check our conditions and transactions, not the emulator's thread safety. Behaviour under real concurrency is shown by the in-app proof against real DynamoDB: on the deployed stack, 1 of 50 simultaneous claims succeeded, while the naive read-then-write version told all 50 racers they had won.
 
 ## Limitations
 
-- Distances are straight-line (haversine), not road distance.
+- Distances are straight-line (haversine), not road distance, and the map draws runs as straight lines.
 - Polling every 5 seconds, not push. Fine at drive scale, and simpler than WebSockets.
 - One drive per deployment (`DRIVE_ID`). Multi-drive support is a key-prefix change, not a redesign.
 - Coordinators are promoted with one AWS CLI command. There is no admin UI.
@@ -206,6 +207,8 @@ This project was built during the hackathon with help from **Claude (Anthropic)*
 - [AWS Amplify JS and Amplify UI](https://github.com/aws-amplify) (Apache-2.0)
 - [AWS SDK for JavaScript v3](https://github.com/aws/aws-sdk-js-v3) (Apache-2.0), [AWS SAM](https://github.com/aws/serverless-application-model) (Apache-2.0)
 - [Lucide icons](https://lucide.dev) (ISC), [Geist font](https://vercel.com/font) (SIL OFL 1.1)
+- [Leaflet](https://leafletjs.com) (BSD-2-Clause), [React Leaflet](https://react-leaflet.js.org) (Hippocratic License 2.1)
+- Map tiles © [CARTO](https://carto.com/attributions), map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL)
 - [Vitest](https://vitest.dev) (MIT), [esbuild](https://esbuild.github.io) (MIT), [moto](https://github.com/getmoto/moto) (Apache-2.0, test emulator only)
 
 Project licence: MIT, see [LICENSE](LICENSE).

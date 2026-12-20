@@ -17,6 +17,8 @@ export const sk = {
   shelter: (id: string) => `SHELTER#${id}`,
   need: (shelterId: string, item: string) => `NEED#${shelterId}#${item}`,
   task: (id: string) => `TASK#${id}`,
+  /** Drive-level counters, e.g. how many double claims were blocked. */
+  stats: () => 'STATS',
 };
 
 export const idemPk = (userSub: string, key: string) => `IDEM#${userSub}#${key}`;

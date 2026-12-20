@@ -1,6 +1,8 @@
 /**
  * Integration tests against a DynamoDB-compatible endpoint.
- * Run with an emulator (moto server) or DynamoDB Local:
+ * Run with DynamoDB Local, or moto started one request at a time (moto's default threaded
+ * server does not apply concurrent conditional writes atomically, see test/serial_moto.py):
+ *   python test/serial_moto.py 5005
  *   DYNAMODB_ENDPOINT=http://localhost:5005 npx vitest run test/integration.test.ts
  * Skipped when DYNAMODB_ENDPOINT is not set.
  */
@@ -127,6 +129,21 @@ describe.skipIf(!endpoint)('WarmthGrid against DynamoDB', () => {
     expect(t.volunteerId).toBe(`vol-${winnerIdx}`);
     const claims = (await m.board.loadActivity(scope(), 100)).filter((e) => e.action === 'task.claimed');
     expect(claims).toHaveLength(1);
+    expect((await m.board.loadBoard(scope())).stats.doubleClaimsBlocked).toBe(49);
+  });
+
+  it('counts a blocked double claim, but not the holder re-tapping and not proof runs', async () => {
+    const taskId = await oneTask();
+    expect((await m.board.loadBoard(scope())).stats.doubleClaimsBlocked).toBe(0);
+    await m.tasks.claimTask(scope(), vol(1), taskId, undefined, { metrics: false });
+    await expect(m.tasks.claimTask(scope(), vol(1), taskId, undefined, { metrics: false })).rejects.toMatchObject({ code: 'ALREADY_CLAIMED' });
+    expect((await m.board.loadBoard(scope())).stats.doubleClaimsBlocked).toBe(0);
+    await expect(m.tasks.claimTask(scope(), vol(2), taskId, undefined, { metrics: false })).rejects.toMatchObject({ code: 'ALREADY_CLAIMED' });
+    expect((await m.board.loadBoard(scope())).stats.doubleClaimsBlocked).toBe(1);
+    await m.proof.runRace(coord, 'safe', 10);
+    expect((await m.board.loadBoard(scope())).stats.doubleClaimsBlocked).toBe(1);
+    await m.seed.resetDrive(scope(), coord);
+    expect((await m.board.loadBoard(scope())).stats.doubleClaimsBlocked).toBe(0);
   });
 
   it('20 concurrent plan commits against 60 blankets never oversell', async () => {

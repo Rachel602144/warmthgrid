@@ -1,11 +1,19 @@
 'use client';
 
-import { ArrowRight, Boxes, Check, Home, Info, PackageOpen, RotateCcw, Sparkles, Warehouse, X } from 'lucide-react';
+import { ArrowRight, Boxes, Check, Home, Info, MapPinned, PackageOpen, RotateCcw, Sparkles, Warehouse, X } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useMemo, useState } from 'react';
 import { api, errorText } from '@/lib/api';
 import { STATUS, URGENCY, itemLabel, km, timeAgo } from '@/lib/format';
 import { ITEMS, type BoardResponse, type ItemType, type NeedRow, type PlanPreview, type Shelter, type Task } from '@/lib/types';
 import { Button, Card, Empty, Pill, useToast } from '@/components/ui/kit';
+import { ShareRuns } from './ShareRuns';
+
+// Leaflet touches `window` on import, so the map loads in the browser only.
+const RunMap = dynamic(() => import('./RunMap'), {
+  ssr: false,
+  loading: () => <div className="h-[380px] animate-pulse rounded-2xl bg-frost" aria-label="Loading map" />,
+});
 
 export function BoardView({ data, refresh }: { data: BoardResponse; refresh: () => Promise<void> }) {
   const { board } = data;
@@ -52,7 +60,7 @@ export function BoardView({ data, refresh }: { data: BoardResponse; refresh: () 
             Live stock and needs. Updates every few seconds.{!canEdit && ' Coordinators plan runs and edit needs here.'}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div role="radiogroup" aria-label="Item type" className="flex rounded-lg border border-line bg-white p-0.5">
             {ITEMS.map((it) => (
               <button
@@ -66,6 +74,7 @@ export function BoardView({ data, refresh }: { data: BoardResponse; refresh: () 
               </button>
             ))}
           </div>
+          <ShareRuns tasks={board.tasks} />
           {canEdit && (
             <Button variant="ghost" size="sm" loading={seeding} onClick={seed} title="Reset sample drive">
               <RotateCcw className="h-4 w-4" /> <span className="hidden sm:inline">Reset</span>
@@ -76,6 +85,11 @@ export function BoardView({ data, refresh }: { data: BoardResponse; refresh: () 
 
       <Stats data={data} item={item} />
       {canEdit && <PlanPanel refresh={refresh} />}
+
+      <section aria-labelledby="map-h">
+        <h2 id="map-h" className="mb-3 flex items-center gap-2 font-semibold"><MapPinned className="h-4 w-4" /> Map</h2>
+        <RunMap board={board} item={item} />
+      </section>
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <section aria-labelledby="shelters-h">
@@ -127,6 +141,7 @@ function Stats({ data, item }: { data: BoardResponse; item: ItemType }) {
       unmet: needs.reduce((a, x) => a + Math.max(0, x.open), 0),
       inflight: board.tasks.filter((t) => t.item === item && ['OPEN', 'CLAIMED', 'PICKED_UP'].includes(t.status)).reduce((a, t) => a + t.qty, 0),
       delivered: needs.reduce((a, x) => a + x.delivered, 0),
+      blocked: board.stats?.doubleClaimsBlocked ?? 0,
     };
   }, [board, item]);
   const cells = [
@@ -134,9 +149,10 @@ function Stats({ data, item }: { data: BoardResponse; item: ItemType }) {
     { label: 'Still unmet', value: s.unmet, hint: 'no run planned yet', tone: s.unmet ? 'text-ember' : '' },
     { label: 'In runs', value: s.inflight, hint: 'planned, claimed or on the way' },
     { label: 'Delivered', value: s.delivered, hint: 'confirmed by volunteers', tone: 'text-pine' },
+    { label: 'Double claims blocked', value: s.blocked, hint: 'each one a wasted trip avoided', tone: 'text-pine' },
   ];
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
       {cells.map((c) => (
         <Card key={c.label} className="p-4">
           <p className="text-xs font-medium text-mute">{c.label}</p>
